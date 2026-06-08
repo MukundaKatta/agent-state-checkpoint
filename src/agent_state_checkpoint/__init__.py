@@ -50,11 +50,27 @@ class StateCheckpoint:
     """
 
     def __init__(self, directory: str, create: bool = True) -> None:
+        """Create a checkpoint store backed by ``directory``.
+
+        Args:
+            directory: filesystem directory holding one JSON file per key.
+            create: if True (default), create ``directory`` (and parents)
+                eagerly. If False, the directory is used lazily and reads
+                against a missing directory simply behave as "empty".
+        """
         self._dir = directory
         if create:
             os.makedirs(directory, exist_ok=True)
 
     def _path(self, key: str) -> str:
+        """Map a logical ``key`` to its on-disk JSON path.
+
+        ``/`` and ``..`` are replaced with ``_`` to keep every key inside
+        ``self._dir`` and prevent path traversal. As a consequence, keys
+        that differ only in those characters (e.g. ``"a/b"`` and ``"a_b"``)
+        map to the same file and therefore collide. Choose flat, filename-
+        safe keys to avoid surprises.
+        """
         safe = key.replace("/", "_").replace("..", "_")
         return os.path.join(self._dir, f"{safe}.json")
 
@@ -130,7 +146,18 @@ class StateCheckpoint:
         return os.path.exists(self._path(key))
 
     def keys(self) -> list[str]:
-        return [f[:-5] for f in os.listdir(self._dir) if f.endswith(".json")]
+        """Return the (sanitized) keys of all stored checkpoints.
+
+        Returns an empty list if the backing directory does not exist yet
+        (e.g. when constructed with ``create=False`` before any save). Note
+        that keys are derived from on-disk filenames, so a key containing
+        ``/`` is reported in its sanitized form (see :meth:`_path`).
+        """
+        try:
+            entries = os.listdir(self._dir)
+        except FileNotFoundError:
+            return []
+        return [f[:-5] for f in entries if f.endswith(".json")]
 
     def delete(self, key: str) -> bool:
         path = self._path(key)
@@ -161,4 +188,32 @@ class StateCheckpoint:
         return len(self.keys())
 
 
-__all__ = ["StateCheckpoint", "Checkpoint", "CheckpointMeta", "CheckpointNotFound"]
+# ---------------------------------------------------------------------------
+# Single-file checkpoint API (schema migrations + rotating history).
+#
+# The :class:`StateCheckpoint` above is a multi-key, directory-backed store.
+# For a single atomic JSON file with schema-version migrations and optional
+# rotating snapshots, use :class:`FileCheckpoint` (defined in the
+# ``agent_state_checkpoint.checkpoint`` submodule). It is re-exported here
+# under the name ``FileCheckpoint`` to avoid clashing with the
+# :class:`Checkpoint` dataclass returned by ``StateCheckpoint``.
+# ---------------------------------------------------------------------------
+from .checkpoint import (  # noqa: E402
+    Checkpoint as FileCheckpoint,
+    CheckpointEnvelope,
+    CorruptCheckpointError,
+    MigrationMissingError,
+)
+
+__all__ = [
+    # multi-key directory store
+    "StateCheckpoint",
+    "Checkpoint",
+    "CheckpointMeta",
+    "CheckpointNotFound",
+    # single-file store with migrations + history
+    "FileCheckpoint",
+    "CheckpointEnvelope",
+    "CorruptCheckpointError",
+    "MigrationMissingError",
+]
