@@ -1,6 +1,7 @@
 """
 agent-state-checkpoint: Durable JSON checkpoint for long-running agent jobs.
 """
+
 from __future__ import annotations
 
 import json
@@ -65,7 +66,9 @@ class StateCheckpoint:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
 
-    def save(self, key: str, state: dict[str, Any], tags: Optional[list[str]] = None) -> Checkpoint:
+    def save(
+        self, key: str, state: dict[str, Any], tags: Optional[list[str]] = None
+    ) -> Checkpoint:
         """Save (create or overwrite) a checkpoint atomically."""
         now = time.time()
         existing = self._load_raw(key)
@@ -75,7 +78,9 @@ class StateCheckpoint:
             created_at=existing["meta"]["created_at"] if existing else now,
             updated_at=now,
             version=version,
-            tags=tags if tags is not None else (existing["meta"].get("tags", []) if existing else []),
+            tags=tags
+            if tags is not None
+            else (existing["meta"].get("tags", []) if existing else []),
         )
         payload = {
             "key": key,

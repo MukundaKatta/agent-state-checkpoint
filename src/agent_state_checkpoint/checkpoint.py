@@ -285,7 +285,8 @@ class Checkpoint:
             raise CorruptCheckpointError(self._path, e) from e
         if not isinstance(data, dict):
             raise CorruptCheckpointError(
-                self._path, TypeError(f"envelope must be a JSON object, got {type(data).__name__}")
+                self._path,
+                TypeError(f"envelope must be a JSON object, got {type(data).__name__}"),
             )
         try:
             schema = data[_KEY_SCHEMA]

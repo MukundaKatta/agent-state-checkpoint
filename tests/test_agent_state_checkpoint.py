@@ -1,7 +1,13 @@
 """Tests for agent-state-checkpoint."""
+
 import time
 import pytest
-from agent_state_checkpoint import StateCheckpoint, Checkpoint, CheckpointMeta, CheckpointNotFound
+from agent_state_checkpoint import (
+    StateCheckpoint,
+    Checkpoint,
+    CheckpointMeta,
+    CheckpointNotFound,
+)
 
 
 def test_save_and_load(tmp_path):
@@ -144,7 +150,6 @@ def test_checkpoint_get_helper(tmp_path):
 
 
 def test_checkpoint_not_found_is_key_error(tmp_path):
-    cp = StateCheckpoint(str(tmp_path))
     exc = CheckpointNotFound("run-99")
     assert isinstance(exc, KeyError)
 
@@ -157,6 +162,23 @@ def test_age_seconds(tmp_path):
 
 def test_atomic_write_directory_created(tmp_path):
     new_dir = str(tmp_path / "nested" / "dir")
-    cp = StateCheckpoint(new_dir, create=True)
+    StateCheckpoint(new_dir, create=True)
     import os
+
     assert os.path.isdir(new_dir)
+
+
+def test_returned_checkpoint_is_checkpoint_instance(tmp_path):
+    cp = StateCheckpoint(str(tmp_path))
+    result = cp.save("run-1", {"step": 1})
+    assert isinstance(result, Checkpoint)
+    assert result.key == "run-1"
+    assert isinstance(result.meta, CheckpointMeta)
+
+
+def test_no_create_does_not_make_directory(tmp_path):
+    import os
+
+    missing = str(tmp_path / "absent")
+    StateCheckpoint(missing, create=False)
+    assert not os.path.isdir(missing)
